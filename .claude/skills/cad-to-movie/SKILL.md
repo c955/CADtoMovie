@@ -194,15 +194,22 @@ node scripts/render_cycles_film.mjs --scene output/<名字>/scene.json \
    - 视频：`diffusion_models/wan2.2_ti2v_5B_fp16.safetensors`（10GB）+ `text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors`（6.74GB）+ `vae/wan2.2_vae.safetensors`（1.41GB，均 HF Comfy-Org/Wan_2.2_ComfyUI_Repackaged）
    - 国内下载慢：用 aria2c -x8 多连接；ModelScope 镜像 `AI-ModelScope/FLUX.1-dev` 有 ae/编码器原格式。
 
-**用法**（`output/photoreal/` 为跨工程共享目录，换工程先清 `realistic/` 与 `clips/`）：
+**用法**（多项目并存时各自 `--out`，别共用 output/photoreal）：
 ```bash
-node scripts/export_realistic_frames.mjs --scene output/<名字>/scene.json   # 导出 12 分镜底图 + 深度图（frames/）
-node scripts/export_realistic_frames.mjs --scene output/<名字>/scene.json --out output/photoreal/frames_inv --depth-invert
-# 把 frames_inv/*_depth.png 拷为 frames/*_depth_inv.png（该 Depth ControlNet 需反转极性；拷贝后删 frames_inv/）
-npm run realistic:frames    # Flux ControlNet 深度锁几何 → 写实化（output/photoreal/realistic/）
-npm run realistic:animate   # Wan2.2 TI2V-5B 图生视频（output/photoreal/clips/，每段 121 帧/5.04s）
-npm run realistic:assemble  # 12 段硬切合成 film_realistic.mp4（约 60.5s）
+node scripts/export_realistic_frames.mjs --scene output/<名字>/build/scene.json --out output/<名字>/photoreal/frames
+# 底图 + 正/反双深度 + 语义分割图一次导出（_depth_inv 每次重建，勿留旧文件——stale 反转深度会让 Flux 用旧几何）
+node scripts/local_realistic.mjs frames --out output/<名字>/photoreal \
+  --scene output/<名字>/build/scene.json --style-file output/<名字>/style.txt
+# --scene 把「层数/层高/总高/平屋顶」事实写进每个镜头的 prompt（跨镜头外观锚定，防 Flux 每帧脑补层数材质）
+node scripts/local_realistic.mjs animate --out output/<名字>/photoreal
+node scripts/local_realistic.mjs assemble --out output/<名字>/photoreal
 ```
+
+**跨镜头一致性纪律**（多视角出片必须执行）：
+- 所有镜头同一次 frames 运行内生成，共用同一 --scene/--style-file/prompt 事实句；单帧崩了只重跑该 `--only <id>` 换 seed。
+- 静帧质检四查：层数与 scene.json 一致 / 主材质同族（白涂料别跑出木饰面清水混凝土）/ 无人物无文字 / 无 Flux 半透明圆盘伪影（多由近距离大树冠深度引起，导演已按视线走廊自动移除行道树，仍出现就重摇 seed）。
+- Flux Redux（--hero 基准帧 + StyleModel）已实验：strength 0.85 会把画面压回白模质感，不推荐使用；外观一致性靠 --scene 事实句 + style.txt 足够。
+- 语义分割图 `_seg.png`（墙=白/玻璃=蓝/楼板=橙/屋顶=红）是确定性几何凭证：跨帧争议时对照它核实。
 
 **提示词按项目改写**：`scripts/timeline.json` 的 `desc`（Flux 画面）与 `motion`（Wan 运镜）是写实化质量的命门——默认文案是通用现代建筑，出片前必须按项目业态（酒店/办公楼/住宅）改写，与 director.js 十二镜头的机位语义一一对应。
 
