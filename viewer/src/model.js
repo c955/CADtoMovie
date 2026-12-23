@@ -842,26 +842,28 @@ export function buildSceneGraph(scene) {
       mnz = Math.min(mnz, z); mxz = Math.max(mxz, z);
     }
     const inAnyLoop = (x, z) => bLoops.some(L => pointInLoop([x, z], L));
+    // 行道树贴近楼体（≥2.5m  clearance）：街景机位在楼外远处，小树贴楼不挡视线；
+    // 树冠刻意做小（半径 ~1m），避免 Flux 把近距离大树冠深度渲染成半透明圆盘伪影
     const candidates = [
       [mnx - 4.5, mnz + (mxz - mnz) * 0.25], [mnx - 5.0, mnz + (mxz - mnz) * 0.72],
       [mxx + 4.5, mnz + (mxz - mnz) * 0.30], [mxx + 5.0, mxz - 3.5],
-      [mnx + (mxx - mnx) * 0.28, mxz + 4.8], [mnx + (mxx - mnx) * 0.78, mxz + 4.5],
+      [mnx + (mxx - mnx) * 0.28, mxz + 4.5], [mnx + (mxx - mnx) * 0.78, mxz + 4.2],
       [mnx + (mxx - mnx) * 0.45, mnz - 4.5],
     ];
     for (const [tx, tz] of candidates) {
-      // 距建筑外轮廓至少 2.2m，避免种进露台或门廊
+      // 距建筑外轮廓至少 2.5m，避免种进露台或门廊
       let tooClose = false;
       for (let r = 0; r < 8 && !tooClose; r++) {
         const a = (r / 8) * Math.PI * 2;
-        if (inAnyLoop(tx + Math.cos(a) * 2.2, tz + Math.sin(a) * 2.2)) tooClose = true;
+        if (inAnyLoop(tx + Math.cos(a) * 2.5, tz + Math.sin(a) * 2.5)) tooClose = true;
       }
       if (tooClose || inAnyLoop(tx, tz)) continue;
       const tg = new THREE.Group();
       tg.position.set(tx, -0.08, tz);
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.15, 2.6, 8), mats.trunk);
-      trunk.position.y = 1.3; trunk.castShadow = true;
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.11, 1.9, 8), mats.trunk);
+      trunk.position.y = 0.95; trunk.castShadow = true;
       tg.add(trunk);
-      const crowns = [[0, 3.9, 0, 1.55], [-0.85, 3.3, 0.35, 1.1], [0.80, 3.45, -0.30, 1.15]];
+      const crowns = [[0, 2.6, 0, 1.0], [-0.6, 2.2, 0.25, 0.7], [0.55, 2.3, -0.2, 0.72]];
       for (const [cx, cy, cz, cr] of crowns) {
         const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(cr, 2), mats.leaf);
         crown.position.set(cx, cy, cz);

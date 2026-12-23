@@ -574,6 +574,65 @@ window.__c2m = {
     rt.dispose();
     return cnv.toDataURL('image/png');
   },
+  // 语义分割图导出：按材质名把每个 mesh 临时换成纯色 MeshBasicMaterial，
+  // 同一建筑部件在所有镜头里颜色恒定（墙=白、玻璃=蓝、楼板=橙、屋顶=红…），
+  // 供跨帧一致性质检 / Flux 语义条件用。天空=黑、未命名材质=浅灰。
+  renderSeg(t) {
+    playing = false;
+    controls.enabled = false;
+    director.update(t);
+    const w = window.innerWidth, h = window.innerHeight;
+    const rt = new THREE.WebGLRenderTarget(w, h, { samples: 4 });
+    const prevBg = scene.background;
+    const SEG_TABLE = [
+      [/glass|curtain/, 0x3c64e6],                                    // 玻璃/窗帘 → 蓝
+      [/^roof$/, 0xd23232],                                           // 屋面 → 红
+      [/slab/, 0xf09628],                                             // 楼板/楼梯 → 橙
+      [/facadecap|facadeaccent|wallcap|^frame$|^dark$/, 0x969696],    // 压顶/女儿墙/钢框 → 灰
+      [/^door$/, 0x965f2d],                                           // 门 → 棕
+      [/^wall$|^facade$|ceiling|sillstone/, 0xffffff],                // 墙/天花/窗台 → 白
+      [/floor|wood|oak|marble|rug|fabric|pillow|cabinet|ceramic|lightdisc/, 0xebd746], // 室内/家具 → 黄
+      [/^leaf|leafLight|trunk|terracotta/, 0x32823c],                // 植物 → 绿
+      [/^ground$/, 0x5aaa5a],                                         // 场地 → 浅绿
+    ];
+    const colorOf = (m) => {
+      const n = (m && m.name) || '';
+      for (const [re, c] of SEG_TABLE) if (re.test(n)) return c;
+      return 0xc8c8c8; // 未命名材质
+    };
+    const swapped = [];
+    scene.traverse((o) => {
+      if (!o.isMesh || !o.material) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      const basic = mats.map((m) => new THREE.MeshBasicMaterial({ color: colorOf(m) }));
+      swapped.push([o, o.material]);
+      o.material = Array.isArray(o.material) ? basic : basic[0];
+    });
+    scene.background = null;
+    const prevClear = new THREE.Color();
+    renderer.getClearColor(prevClear);
+    const prevClearAlpha = renderer.getClearAlpha();
+    renderer.setClearColor(0x000000, 1); // 天空 = 黑
+    renderer.setRenderTarget(rt);
+    renderer.render(scene, camera);
+    const buf = new Uint8Array(w * h * 4);
+    renderer.readRenderTargetPixels(rt, 0, 0, w, h, buf);
+    renderer.setRenderTarget(null);
+    renderer.setClearColor(prevClear, prevClearAlpha);
+    for (const [o, m] of swapped) o.material = m;
+    scene.background = prevBg;
+    const cnv = document.createElement('canvas');
+    cnv.width = w; cnv.height = h;
+    const ctx = cnv.getContext('2d');
+    const img = ctx.createImageData(w, h);
+    for (let y = 0; y < h; y++) {
+      const srcRow = (h - 1 - y) * w;  // GL 读回上下翻转
+      img.data.set(buf.subarray(srcRow * 4, (srcRow + w) * 4), y * w * 4);
+    }
+    ctx.putImageData(img, 0, 0);
+    rt.dispose();
+    return cnv.toDataURL('image/png');
+  },
   debug() {
     const box = new THREE.Box3().setFromObject(model.root);
     return {

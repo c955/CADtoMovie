@@ -198,6 +198,54 @@ export function createDirector(scene, model, camera, lights) {
     };
   }
 
+  // —— 行道树让位：模型里自动种的装饰树若挡了「立面滑行/入口推进」的视线走廊，
+  //    Flux 会把近距离树冠深度渲染成半透明圆盘伪影 —— 把走廊内的树整棵移除 ——
+  {
+    const corridors = [];
+    if (facadeGlide) {
+      const nx = entry.nx, nz = entry.nz;       // 立面外法向（指向相机侧）
+      const tx = -nz, tz = nx;
+      const g0 = facadeGlide.start, g1 = facadeGlide.end;
+      const t0 = g0.x * tx + g0.z * tz, t1 = g1.x * tx + g1.z * tz;
+      corridors.push({ nx, nz, tmin: Math.min(t0, t1) - 5, tmax: Math.max(t0, t1) + 5, dBack: -3, dFront: 24 });
+    }
+    // 入口推进走廊（镜头5/6）：outside → inside 线段两侧各 5m
+    {
+      const a = entry.outside, b = entry.inside || entry.threshold;
+      corridors.push({ seg: [a.x, a.z, b.x, b.z], radius: 5.5 });
+    }
+    const inCorridor = (x, z) => corridors.some(c => {
+      if (c.seg) {
+        const [ax, az, bx, bz] = c.seg;
+        const dx = bx - ax, dz = bz - az;
+        const len2 = dx * dx + dz * dz || 1;
+        let u = ((x - ax) * dx + (z - az) * dz) / len2;
+        u = Math.max(0, Math.min(1, u));
+        const px = ax + u * dx, pz = az + u * dz;
+        return Math.hypot(x - px, z - pz) < c.radius;
+      }
+      const along = x * (-c.nz) + z * c.nx;   // 切向坐标
+      const depth = x * c.nx + z * c.nz;      // 法向坐标（与 refDepth 同基准）
+      return along >= c.tmin && along <= c.tmax &&
+        depth >= (c.refDepth - c.dFront) && depth <= (c.refDepth + c.dBack);
+    });
+    // 法向深度要用同一参考点比较：补算 refDepth = 滑行线中点的法向坐标
+    if (facadeGlide) {
+      const c = corridors[0];
+      const mx = (facadeGlide.start.x + facadeGlide.end.x) / 2;
+      const mz = (facadeGlide.start.z + facadeGlide.end.z) / 2;
+      c.refDepth = mx * c.nx + mz * c.nz;
+    }
+    const toRemove = [];
+    model.root.traverse(o => {
+      if (o.isMesh && o.geometry?.type === 'IcosahedronGeometry') {
+        const p = o.getWorldPosition(new THREE.Vector3());
+        if (inCorridor(p.x, p.z)) { toRemove.push(o.parent); }
+      }
+    });
+    for (const g of new Set(toRemove)) g?.parent?.remove(g);
+  }
+
   // —— 镜头4 · 大堂 reveal：入口内侧缓慢横移 + 扫视纵深 ——
   let lobbyShot = null;
   {

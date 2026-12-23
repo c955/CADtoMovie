@@ -38,21 +38,27 @@ await page.goto(pageUrl, { waitUntil: 'networkidle0' });
 await page.waitForFunction('window.__c2m && window.__c2m.ready');
 
 for (const [name, t] of SHOTS) {
-  const { frame, depth } = await page.evaluate((tt, inv) => {
+  const { frame, depth, depthInv, seg } = await page.evaluate((tt, inv) => {
     const c = window.__c2m;
     c.renderFrame(tt);
     const frameUrl = c.captureCanvas();
-    const depthUrl = c.renderDepth(tt, { invert: inv });
-    return { frame: frameUrl, depth: depthUrl };
+    // 正/反双深度都导出：Flux 用反转深度（CN 0.45 无刻线伪影），普通深度留作调试/其它 CN
+    const depthUrl = c.renderDepth(tt, { invert: false });
+    const depthInvUrl = c.renderDepth(tt, { invert: true });
+    const segUrl = c.renderSeg ? c.renderSeg(tt) : null;
+    return { frame: frameUrl, depth: depthUrl, depthInv: depthInvUrl, seg: segUrl };
   }, t, DEPTH_INVERT);
   const save = (dataUrl, suffix) => {
+    if (!dataUrl) return null;
     const p = path.join(OUT_DIR, `${name}${suffix}.png`);
     fs.writeFileSync(p, Buffer.from(dataUrl.split(',')[1], 'base64'));
     return p;
   };
   const f = save(frame, '');
   save(depth, '_depth');
-  console.log('✓', path.relative(ROOT, f), '+ depth');
+  save(depthInv, '_depth_inv');
+  save(seg, '_seg');
+  console.log('✓', path.relative(ROOT, f), '+ depth×2 + seg');
 }
 await browser.close();
 server.close();
