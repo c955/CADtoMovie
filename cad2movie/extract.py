@@ -685,7 +685,10 @@ def _walk_dxf(doc, layers: dict, layer_counts: Counter, warnings: list[str]):
             elif et in ("TEXT", "MTEXT"):
                 txt = e.dxf.text if et == "TEXT" else _clean_mtext(e.text)
                 pos = matrix.transform(e.dxf.insert)
-                h = float(e.dxf.get("height", 300))
+                if et == "TEXT":
+                    h = float(e.dxf.get("height", 300))
+                else:  # MTEXT 用 char_height
+                    h = float(e.dxf.get("char_height", 300))
                 b["texts"].append({"text": txt, "pos": [pos.x, pos.y], "h": h})
 
     def emit_poly_dxf(raw, closed, matrix, b, e):

@@ -34,6 +34,10 @@ const NUM = (name, def) => Number(opt(name, def));
 const SEED = NUM('--seed', 42);
 const DENOISE = NUM('--denoise', 1.0);
 const STRENGTH = NUM('--strength', 0.45);
+// --style-file <path>：项目专属风格描述（从图纸立面/材质标注提炼），追加进 Flux prompt
+const STYLE_FILE = opt('--style-file', '');
+const PROJECT_STYLE = STYLE_FILE && fs.existsSync(STYLE_FILE)
+  ? ' ' + fs.readFileSync(STYLE_FILE, 'utf-8').trim() : '';
 const STEPS = NUM('--steps', 20);
 const LENGTH = NUM('--len', 121);
 const ONLY = opt('--only', opt('--shot', ''));
@@ -191,7 +195,7 @@ async function doFrames(ids) {
     const dn = await uploadImage(depth);
     const wf = fluxWorkflow({
       renderName: rn, depthName: dn, seed: SEED + id, denoise: DENOISE, strength: STRENGTH,
-      prompt: `${STYLE} Scene: ${s.desc}.`,
+      prompt: `${STYLE}${PROJECT_STYLE} Scene: ${s.desc}.`,
       prefix: `c2m/${s.name}`,
     });
     const outputs = await runWorkflow(wf, `flux-${s.name}`);

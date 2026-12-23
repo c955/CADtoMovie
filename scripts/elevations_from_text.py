@@ -108,7 +108,7 @@ def main():
     print("\n== 楼层名文字（前 30）==")
     for f in r["floor_names"][:30]:
         print(f"  '{f['text']}'  y={f['pos'][1]:.1f}  [{f['layer']}]")
-    props, step = propose_stories(r["elevations"])
+    props, step = propose_stories(r["elevations"]) if r["elevations"] else ([], 0.0)
     print(f"\n== 层表草稿（步长 {step}）==")
     for p in props[:12]:
         print(f"  z={p['z']:<8} {p['note']}")
