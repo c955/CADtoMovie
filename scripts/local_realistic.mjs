@@ -284,7 +284,7 @@ else if (CMD === 'assemble') {
     return `file '${p}'`;
   });
   fs.writeFileSync(list, lines.join('\n'));
-  const out = path.resolve(ROOT, 'output/photoreal/film_realistic.mp4');
+  const out = path.join(OUT_BASE, 'film_realistic.mp4');
   const r = spawnSync(ffmpeg, ['-y', '-hide_banner', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', list,
     '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', '-movflags', '+faststart', out], { stdio: 'inherit' });
   if (r.status !== 0) process.exit(r.status || 1);
