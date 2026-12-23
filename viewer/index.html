@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CADtoMovie · 建筑白模影院</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/viewer/style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/node_modules/three/build/three.module.js",
+        "three/addons/": "/node_modules/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="stage"></div>
+
+  <header class="hud hud-top">
+    <div class="brand">
+      <span class="kicker">CAD → WHITE MODEL → FILM</span>
+      <h1 id="projectTitle">建筑白模</h1>
+      <span class="sub" id="projectSub">正在载入场景…</span>
+    </div>
+    <div class="badge">NON-AUTHORITATIVE VISUALIZATION</div>
+  </header>
+
+  <footer class="hud hud-bottom">
+    <div class="controls">
+      <button id="btnPlay" class="primary">▶ 播放漫游影片</button>
+      <button id="btnMode">切换轴测 / 人视</button>
+      <button id="btnDoors">开关门</button>
+      <button id="btnLight">日 / 夜</button>
+    </div>
+    <div class="timeline">
+      <span id="timeLabel">0.0s</span>
+      <input id="scrub" type="range" min="0" max="13" step="0.01" value="0">
+      <span id="durationLabel">13.0s</span>
+    </div>
+    <div class="hint">拖动旋转 · 滚轮缩放 · 空格 日/夜 · H 隐藏界面</div>
+  </footer>
+
+  <div id="loader"><div class="spin"></div><span>正在构建三维白模…</span></div>
+
+  <script type="module" src="/viewer/src/main.js"></script>
+</body>
+</html>

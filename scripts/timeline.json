@@ -1,0 +1,102 @@
+{
+  "duration": 60,
+  "fps": 24,
+  "shots": [
+    {
+      "id": 1,
+      "name": "shot1",
+      "t": 2.5,
+      "still": "01_aerial_estab.png",
+      "desc": "aerial establishing view of a large modern tourism service center, long horizontal building with a round central courtyard opening on the flat roof, roof with parapet, surrounding green landscape with leafy trees, bright morning daylight, clear sky",
+      "motion": "slow cinematic aerial orbit with a gentle push-in"
+    },
+    {
+      "id": 2,
+      "name": "shot2",
+      "t": 7.5,
+      "still": "02_orbit_descend.png",
+      "desc": "high aerial orbit descending toward the main facade of a modern public building, horizontal metal panel cladding and bands of windows coming into view, a round central roof courtyard, lawn and leafy trees below, morning daylight",
+      "motion": "continuous orbiting descent, camera lowering and approaching the building"
+    },
+    {
+      "id": 3,
+      "name": "shot3",
+      "t": 14.6,
+      "still": "03_low_approach.png",
+      "desc": "street level view toward a modern tourism center facade across a green lawn with a few leafy trees, long horizontal building with columned colonnade at ground level and rows of windows above, clear afternoon sky, architectural photography",
+      "motion": "smooth forward glide descending to eye level, locking onto the main facade"
+    },
+    {
+      "id": 4,
+      "name": "shot4",
+      "t": 17.5,
+      "still": "04_facade_glide.png",
+      "desc": "eye-level lateral tracking view of a modern public building facade, horizontal bands of reflective glass windows, silver metal panel cladding, open colonnade with round columns at ground level, blank wall above with no signboard, blue sky",
+      "motion": "slow lateral tracking shot parallel to the facade"
+    },
+    {
+      "id": 5,
+      "name": "shot5",
+      "t": 22.5,
+      "still": "05_entry_approach.png",
+      "desc": "forward view toward the entrance of a modern tourism center across the open plaza and colonnade, wooden entrance door centered ahead between white walls, warm golden hour light grazing the facade, soft shadows",
+      "motion": "slow forward dolly straight toward the entrance door"
+    },
+    {
+      "id": 6,
+      "name": "shot6",
+      "t": 27.5,
+      "still": "06_entry_dolly.png",
+      "desc": "camera pushing through the entrance door into a spacious modern hall with white partition walls and large round structural columns, warm light inside, polished floor",
+      "motion": "slow forward dolly through the entrance door into the hall"
+    },
+    {
+      "id": 7,
+      "name": "shot7",
+      "t": 32.5,
+      "still": "07_lobby_reveal.png",
+      "desc": "modern public hall interior with rows of tall structural columns and clean white partition walls, minimalist spacious lobby, warm ambient lighting, early evening",
+      "motion": "gentle lateral reveal across the hall"
+    },
+    {
+      "id": 8,
+      "name": "shot8",
+      "t": 37.5,
+      "still": "08_depth_push.png",
+      "desc": "view deeper inside the building along the main axis, layered white partition walls and doorways receding into the distance, columns on both sides, warm evening light",
+      "motion": "slow steady dolly forward through the interior axis"
+    },
+    {
+      "id": 9,
+      "name": "shot9",
+      "t": 42.5,
+      "still": "09_living_dusk.png",
+      "desc": "furnished interior room at dusk, warm orange sunset glow through large windows, soft lamp light, modern office desks and chairs silhouetted against the window",
+      "motion": "very slow push-in toward the window"
+    },
+    {
+      "id": 10,
+      "name": "shot10",
+      "t": 47.5,
+      "still": "10_entry_detail.png",
+      "desc": "close-up detail of the building entrance at dusk, wooden door and white stone wall panels, warm interior light spilling out onto the pavement, deep blue evening sky",
+      "motion": "slow lateral drift along the entrance wall, material detail in focus"
+    },
+    {
+      "id": 11,
+      "name": "shot11",
+      "t": 52.5,
+      "still": "11_dusk_facade.png",
+      "desc": "modern building facade at dusk, warm interior lights glowing through rows of windows, silver metal panels reflecting the deep blue evening sky, landscape below turning dark",
+      "motion": "slow pull-back and rise along the facade"
+    },
+    {
+      "id": 12,
+      "name": "shot12",
+      "t": 57.5,
+      "still": "12_finale_pullback.png",
+      "desc": "wide view of the whole illuminated modern building against the dusk sky, glowing rows of windows, flat roof with round central courtyard, surrounding landscape with leafy trees and paths below, serene evening finale",
+      "motion": "slow continuous pull-back and rise revealing the entire building"
+    }
+  ]
+}

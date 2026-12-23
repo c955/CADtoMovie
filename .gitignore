@@ -1,0 +1,20 @@
+# ===== 环境与依赖 =====
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+._*
+
+# ===== 输出与中间产物（全部由用户图纸派生，属于隐私数据）=====
+output/
+.tmp_guide/
+guide/film_realistic.mp4
+
+# ===== 真实项目数据（由私有图纸派生的配置与图纸文件）=====
+examples/hotel_1f_roles.json
+examples/hotel_stories.json
+examples/office_roles.json
+examples/office_stories.json
+*.dwg
+*.dxf

@@ -1,0 +1,31 @@
+{
+  "name": "cad2movie",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "CAD drawing -> 3D white model -> cinematic MP4 walkthrough pipeline",
+  "scripts": {
+    "sample": "uv run python -m cad2movie sample",
+    "build": "uv run python -m cad2movie build",
+    "render": "node scripts/render_movie.mjs",
+    "render:cinematic": "node scripts/render_movie.mjs --out output/cad_to_movie_cinematic.mp4",
+    "render:cycles": "node scripts/render_cycles.mjs",
+    "export:blender": "node scripts/export_blender_scene.mjs",
+    "keyframes": "node scripts/render_movie.mjs --keyframes",
+    "realistic": "bash scripts/generate_realistic.sh",
+    "realistic:export": "node scripts/export_realistic_frames.mjs",
+    "realistic:frames": "node scripts/local_realistic.mjs frames",
+    "realistic:animate": "node scripts/local_realistic.mjs animate",
+    "realistic:assemble": "node scripts/local_realistic.mjs assemble",
+    "realistic:local": "node scripts/local_realistic.mjs all",
+    "serve": "node scripts/serve.mjs",
+    "test": "node scripts/smoke_test.mjs",
+    "verify": "npm run sample && npm run build && npm run render"
+  },
+  "dependencies": {
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "puppeteer-core": "24.25.0"
+  }
+}
