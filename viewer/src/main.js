@@ -552,17 +552,6 @@ window.__c2m = {
     depthMat.dispose();
     const zBuf = new Float32Array(w * h);
     for (let p = 0, i = 0; p < w * h; p++, i += 4) zBuf[p] = buf[i] / 255;
-    // 远景压缩：>35m 的深度按 0.15 斜率压缩（不压平——压平会把航拍主体也抹掉，shot2 实测）。
-    // 草坪深度梯度会被 Flux 读成梯田/阶梯看台（farmer_house shot2 实测）；压缩后梯度近乎
-    // 不可见且保持单调，p98 也不再被远景抬升，主体对比更好。必须在 p98/门洞填补之前做。
-    {
-      const d0 = Math.min(Math.max((35 - near) / (far - near), 0), 1);
-      const k = 0.15;
-      for (let p = 0; p < w * h; p++) {
-        const v = zBuf[p];
-        if (v > d0) zBuf[p] = d0 + (v - d0) * k;
-      }
-    }
     // 3×3 中值滤波：抹掉大平面上的细缝（手工楼板拼接缝在深度上是 2-5px 沟槽，
     // Flux + 别墅先验会脑补成屋顶泳池，farmer_house shot2 实测）。真实边缘只柔化 1px。
     {
@@ -584,6 +573,18 @@ window.__c2m = {
     const p98 = sorted0[Math.min(sorted0.length - 1, Math.ceil(sorted0.length * 0.98))];
     const meters2d = m => Math.min(Math.max((m - near) / (far - near), 0), 1);
     const hi = Math.min(Math.max(p98 * 1.5, meters2d(5)), meters2d(150));
+    // 远景压缩：d0..hi 之间的深度按 0.15 斜率压缩，≥hi 的保持原值由归一化饱和——
+    // 老版 far=span*3 的本质是远景剪切饱和（shot1 航拍因此通过），这里显式复现：
+    // 草坪深度梯度被 Flux 读成梯田/阶梯看台（farmer_house shot2 实测），压缩+饱和后
+    // 远景近乎平幕且保持单调；主体（<d0）不碰，p98 也不再被压缩影响。
+    {
+      const d0 = meters2d(55);
+      const k = 0.15;
+      for (let p = 0; p < w * h; p++) {
+        const v = zBuf[p];
+        if (v > d0 && v < hi) zBuf[p] = d0 + (v - d0) * k;
+      }
+    }
     {
       const VOID = hi * 0.92;
       const seen = new Uint8Array(w * h);
