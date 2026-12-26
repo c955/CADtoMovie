@@ -62,12 +62,19 @@ function buildFacts(scenePath) {
   try {
     const s = JSON.parse(fs.readFileSync(scenePath, 'utf-8'));
     const stories = (s.stories || []).filter(x => !x.roofOnly && !x.underground);
-    if (!stories.length) return '';
-    const top = Math.max(...stories.map(x => (x.z || 0) + (x.height || 0)));
-    const roofSt = (s.stories || []).filter(x => !x.underground).slice(-1)[0] || {};
-    const parapet = roofSt.parapetHeight || 0;
-    const floors = stories.map(x => x.height).join('/');
-    return ` Building facts (identical in every shot, do not change): exactly ${stories.length} stories with floor-to-floor heights ${floors}m, total building height ${(top + parapet).toFixed(1)}m including roof parapet, flat roof.`;
+    if (stories.length) {
+      const top = Math.max(...stories.map(x => (x.z || 0) + (x.height || 0)));
+      const roofSt = (s.stories || []).filter(x => !x.underground).slice(-1)[0] || {};
+      const parapet = roofSt.parapetHeight || 0;
+      const floors = stories.map(x => x.height).join('/');
+      const storyWord = stories.length === 1 ? 'story' : 'stories';
+      return ` Building facts (identical in every shot, do not change): exactly ${stories.length} ${storyWord} with floor-to-floor heights ${floors}m, total building height ${(top + parapet).toFixed(1)}m including roof parapet, flat roof.`;
+    }
+    // 单层平铺格式（scene.json 顶层 walls/floor + meta.wallHeight，无 stories 数组）
+    if (Array.isArray(s.walls) && s.meta && s.meta.wallHeight) {
+      return ` Building facts (identical in every shot, do not change): exactly 1 story with floor height ${s.meta.wallHeight}m, flat roof.`;
+    }
+    return '';
   } catch { return ''; }
 }
 const FACTS = SCENE ? buildFacts(SCENE) : '';
@@ -239,7 +246,9 @@ async function doFrames(ids) {
     const dn = await uploadImage(depth);
     const wf = await fluxWorkflow({
       renderName: rn, depthName: dn, heroName, seed: SEED + id, denoise: DENOISE, strength: STRENGTH,
-      prompt: `${STYLE}${PROJECT_STYLE}${FACTS} Scene: ${s.desc}.`,
+      // 顺序有讲究：Scene 描述紧随 STYLE（T5 长文本尾部会被截断，场景语义必须前置，
+      // 否则「本帧是哪个房间」输给外观先验，室内帧会被画成外观别墅——farmer_house 实测）
+      prompt: `${STYLE} Scene: ${s.desc}.${PROJECT_STYLE}${FACTS}`,
       prefix: `c2m/${s.name}`,
     });
     const outputs = await runWorkflow(wf, `flux-${s.name}`);

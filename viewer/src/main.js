@@ -496,14 +496,16 @@ window.__c2m = {
     return renderer.domElement.toDataURL('image/png');
   },
   // 深度图导出：自定义线性深度 ShaderMaterial（视空间 -mv.z，无打包/反转深度兼容问题），
-  // 8bit 灰度（远=亮、天空=白），再按 2%/98% 分位自适应拉伸对比度。供 Flux ControlNet 锁几何。
+  // 8bit 灰度（远=亮、天空=白），内容自适应拉伸 + 门洞黑洞填补。
+  // 注意：far 不能小——far=span*3 时共面装饰板与墙在 RT 16bit 深度缓冲下交替胜出，
+  // 产生扇形楔形纹（farmer_house 酒吧/书房实测）；far≥250 后消失。
   renderDepth(t, { invert = false } = {}) {
     playing = false;
     controls.enabled = false;
     director.update(t);
     const w = window.innerWidth, h = window.innerHeight;
     const span = model.span;
-    const near = 0.5, far = span * 3;
+    const near = 0.1, far = Math.max(span * 3, 250);
     const rt = new THREE.WebGLRenderTarget(w, h);
     const prevOverride = scene.overrideMaterial;
     const prevBg = scene.background;
@@ -550,11 +552,58 @@ window.__c2m = {
     depthMat.dispose();
     const zBuf = new Float32Array(w * h);
     for (let p = 0, i = 0; p < w * h; p++, i += 4) zBuf[p] = buf[i] / 255;
-    // 2%/98% 分位自适应归一：航拍全远、室内全近都不会饱和，结构对比度最大化
-    const sorted = Float32Array.from(zBuf).sort();
-    const lo = sorted[Math.floor(sorted.length * 0.02)];
-    const hi = sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.98))];
-    const range = Math.max(hi - lo, 0.05);
+    // 先算内容自适应上界 hi（见下），门洞/开口黑洞填补：深度 ≈ hi（=内容极远）且不与
+    // 图像边界相连的连通域 = 洞口虚空（背后是未建模空间），用边界环均值深度填充——
+    // 否则 Flux 把黑洞读成极远，脑补室外台阶/诡异亮窗（farmer_house 实测）。
+    // 注意阈值必须相对 hi（绝对 0.999 只抓 clear 色，抓不到「远处有物但极远」的洞口）。
+    const sorted0 = Float32Array.from(zBuf).sort();
+    const p98 = sorted0[Math.min(sorted0.length - 1, Math.ceil(sorted0.length * 0.98))];
+    const meters2d = m => Math.min(Math.max((m - near) / (far - near), 0), 1);
+    const hi = Math.min(Math.max(p98 * 1.5, meters2d(5)), meters2d(150));
+    {
+      const VOID = hi * 0.92;
+      const seen = new Uint8Array(w * h);
+      const stack = [];
+      const isVoid = p => zBuf[p] >= VOID;
+      for (let p0 = 0; p0 < w * h; p0++) {
+        if (seen[p0] || !isVoid(p0)) continue;
+        const region = [];
+        let touchesBorder = false;
+        stack.push(p0); seen[p0] = 1;
+        while (stack.length) {
+          const q = stack.pop();
+          region.push(q);
+          const qx = q % w, qy = (q - qx) / w;
+          if (qx === 0 || qy === 0 || qx === w - 1 || qy === h - 1) touchesBorder = true;
+          for (let d = 0; d < 4; d++) {
+            const nx = qx + (d === 0 ? 1 : d === 1 ? -1 : 0);
+            const ny = qy + (d === 2 ? 1 : d === 3 ? -1 : 0);
+            if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+            const np = ny * w + nx;
+            if (!seen[np] && isVoid(np)) { seen[np] = 1; stack.push(np); }
+          }
+        }
+        if (!touchesBorder && region.length > 40 && region.length < w * h * 0.25) {
+          let sum = 0, cnt = 0;
+          for (const q of region) {
+            const qx = q % w, qy = (q - qx) / w;
+            for (let d = 0; d < 4; d++) {
+              const nx = qx + (d === 0 ? 1 : d === 1 ? -1 : 0);
+              const ny = qy + (d === 2 ? 1 : d === 3 ? -1 : 0);
+              if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+              const np = ny * w + nx;
+              if (zBuf[np] < VOID) { sum += zBuf[np]; cnt++; }
+            }
+          }
+          const fill = cnt ? sum / cnt : 0.5;
+          for (const q of region) zBuf[q] = fill;
+        }
+      }
+    }
+    // 内容自适应归一：98% 分位深度 ×1.5 为上界（折米 5m..40m 夹紧）、下界固定 0。
+    // 老版 2%/98% 拉伸在室内小景深时把整幅压成 mush（farmer_house 实测）。
+    const lo = 0;
+    const range = Math.max(hi - lo, meters2d(2));
     const cnv = document.createElement('canvas');
     cnv.width = w; cnv.height = h;
     const ctx = cnv.getContext('2d');

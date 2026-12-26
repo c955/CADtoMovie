@@ -240,7 +240,14 @@ export function createDirector(scene, model, camera, lights) {
     model.root.traverse(o => {
       if (o.isMesh && o.geometry?.type === 'IcosahedronGeometry') {
         const p = o.getWorldPosition(new THREE.Vector3());
-        if (inCorridor(p.x, p.z)) { toRemove.push(o.parent); }
+        if (inCorridor(p.x, p.z)) {
+          // 只摘除「整棵装饰树」组（树组是 root 的直接子节点）；
+          // 餐桌花艺等 IcosahedronGeometry 散件直接挂在 root 下，o.parent 即 root——
+          // 误删会把整个模型摘出场景（farmer 住宅曾因此全帧空白）
+          let g = o.parent;
+          while (g && g.parent && g.parent !== model.root) g = g.parent;
+          if (g && g !== model.root && g.parent === model.root) toRemove.push(g);
+        }
       }
     });
     for (const g of new Set(toRemove)) g?.parent?.remove(g);
@@ -635,6 +642,111 @@ export function createDirector(scene, model, camera, lights) {
     shot3LookB = new THREE.Vector3(kitchen.pos[0] - 0.4, 1.15, kitchen.pos[1] + 1.1);
   }
 
+  // ———— 单层「装修图」室内分镜：门扇缺失的装修图（door=0、落地窗=墙洞），
+  // 室外只有开场收尾 4 镜，8 镜室内逐房展示（客厅→茶室→酒吧→神龛→主卧→书房→黄昏玻璃）。
+  // 每个房间机位用 clearSpot+segmentClear 搜索；任何一个房间找不到安全机位就整体回退旧分镜。————
+  const ssRooms = (scene.labels || []).filter(l => /客厅|餐|卧|书房|儿童|酒吧|水吧|神龛/.test(l.text));
+  let ss = null;
+  let ssFail = '';
+  // stories.length===1（单层包装成 stories 格式，如装修图重建地坪的场景）也按单层分镜处理
+  const ssSingle = (!isMulti || (scene.stories && scene.stories.length === 1));
+  if (ssSingle && ssRooms.length >= 4 && entry) {
+    const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+    const roomFocal = (labelPos, types) => {
+      const near = furniture.filter(f => Math.hypot(f.pos[0] - labelPos[0], f.pos[1] - labelPos[1]) < 4.5);
+      const typed = types ? near.filter(f => types.includes(f.type)) : near;
+      const use = typed.length ? typed : near;
+      if (!use.length) return labelPos.slice();
+      let w = 0, sx = 0, sz = 0;
+      for (const f of use) {
+        const wt = Math.max(0.2, f.size[0] * f.size[1]);
+        w += wt; sx += f.pos[0] * wt; sz += f.pos[1] * wt;
+      }
+      return [sx / w, sz / w];
+    };
+    // azDeg：绕焦点的机位方位角（0=东 90=南 180=西 -90=北），按各房墙洞朝向给偏好
+    const findPose = (fx, fz, azPrefs, radii = [2.9, 2.4, 3.5, 2.0]) => {
+      for (const rr of radii) {
+        for (const deg of azPrefs) {
+          const a = THREE.MathUtils.degToRad(deg);
+          const px = fx + Math.cos(a) * rr, pz = fz + Math.sin(a) * rr;
+          if (!clearSpot(px, pz, 0.34)) continue;
+          if (!segmentClear(px, pz, fx, fz)) continue;
+          return V3(px, 1.56, pz);
+        }
+      }
+      return null;
+    };
+    const labelPos = t => (ssRooms.find(l => l.text.includes(t)) || {}).pos;
+    const shots = [];
+    const ok = (name, focal, azPrefs, lookY = 1.12, fov = 42, strafeDeg = 0) => {
+      const st = findPose(focal[0], focal[1], azPrefs);
+      if (!st) { ssFail += ` ${name}:no-pose@${focal.map(v => v.toFixed(1))}`; return false; }
+      const en = st.clone();
+      if (strafeDeg) {
+        const a = THREE.MathUtils.degToRad(strafeDeg);
+        en.x += Math.cos(a) * 1.15; en.z += Math.sin(a) * 1.15;
+        if (!clearSpot(en.x, en.z, 0.3)) en.copy(st);
+      }
+      const lookA = V3(focal[0], lookY, focal[1]);
+      const lookB = V3(focal[0], lookY + 0.05, focal[1]);
+      shots.push({ start: st, end: en, lookA, lookB, fov });
+      return true;
+    };
+    const P = {};
+    P.living = labelPos('客厅') || [-4.6, -5.3];
+    // 客厅取南翼那枚（北翼另有一枚）
+    const southLiv = ssRooms.filter(l => l.text.includes('客厅')).sort((a, b) => a.pos[1] - b.pos[1])[0];
+    if (southLiv) P.living = southLiv.pos;
+    P.livingF = roomFocal(P.living, ['sofa', 'dining_table', 'coffee_table']);
+    P.teaF = roomFocal([-1.0, -5.3]);
+    P.barF = [-5.3, 0.05];
+    P.shrineF = [-2.9, 1.55];
+    P.master = labelPos('主卧室') || [-3.27, 4.75];
+    P.masterF = roomFocal(P.master, ['bed']);
+    P.study = labelPos('书房') || [-9.66, 3.72];
+    P.studyF = roomFocal(P.study, ['desk', 'sofa', 'chair']);
+
+    let good = true;
+    // S5 客厅 reveal：从 hall 一侧看沙发/餐桌组团，横移
+    good &= ok('living', P.livingF, [90, 65, 115, 45], 1.10, 42, 160);
+    // S6 茶室（东南房）：daybed+茶几组团
+    good &= ok('tea', P.teaF, [80, 55, 105, 30], 1.05, 42, 150);
+    // 固定机位（量过真实墙线/家具坐标，findPose 的环搜在这些小房间会贴脸或穿墙）
+    const fixed = (name, cx, cz, lx, ly, lz, fov = 44, drift = 0.3) => {
+      const st = V3(cx, 1.55, cz);
+      if (!clearSpot(cx, cz, 0.3)) { ssFail += ` ${name}:not-clear`; return false; }
+      const en = st.clone();
+      en.x += drift * 0.5; en.z -= drift * 0.4;
+      if (!clearSpot(en.x, en.z, 0.3)) en.copy(st);
+      shots.push({ start: st, end: en, lookA: V3(lx, ly, lz), lookB: V3(lx + 0.1, ly + 0.04, lz), fov });
+      return true;
+    };
+    // S7 酒吧：西南斜看吧台——台面纵深 + 后墙层次（Flux 阶段上吧台皮肤）
+    good &= fixed('bar', -6.7, -1.05, -5.1, 1.05, 0.7, 46);
+    // S8 神龛：水吧条带内正视神龛墙（白模无龛体几何，居中 flat 墙留给 Flux 摆神案）
+    good &= fixed('shrine', -2.25, -0.85, -2.15, 1.2, 1.0, 42);
+    // S9 主卧：东南角斜看套房——北玻璃 + 东侧案几 + 门洞暖光（避开餐桌正面 slab）
+    good &= fixed('master', -0.95, 3.8, -2.3, 0.95, 6.0, 48);
+    // S10 书房：从房间北侧隔段看南——边桌 + 通往别处的门洞纵深（东北角斜视角受共面墙楔形纹影响）
+    good &= fixed('study', -9.66, 6.0, -9.66, 1.1, 3.9, 46);
+    // S11 黄昏北玻璃：v1 机位（橙红暮光在画面右侧，暖灯反射——多轮迭代里最好的一版）
+    const duskCam = V3(-4.1, 1.58, 6.55);
+    const duskOk = clearSpot(duskCam.x, duskCam.z, 0.3);
+    if (!duskOk) ssFail += ' dusk:not-clear';
+    good &= duskOk;
+    if (good) {
+      ss = {
+        living: shots[0], tea: shots[1], bar: shots[2],
+        shrine: shots[3], master: shots[4], study: shots[5],
+        dusk: {
+          start: duskCam, end: duskCam.clone().add(V3(0.35, 0.02, -0.6)),
+          lookA: V3(-4.1, 1.5, 9.6), lookB: V3(-3.4, 1.28, 9.2), fov: 44,
+        },
+      };
+    }
+  }
+
   const daySky = new THREE.Color('#d2dce2'); // 雾/背景：淡蓝灰，远处读作天色而非奶灰
   const duskSky = new THREE.Color('#1b2434');
   const daySkyTop = new THREE.Color('#4a7fc2'); // 深天蓝（光与立面互动的主角：玻璃可反）
@@ -664,12 +776,11 @@ export function createDirector(scene, model, camera, lights) {
     const time = clamp01(t / FILM_DURATION) * FILM_DURATION;
     let dusk = 0;
 
-    // 十二镜头时间线（60s，每镜 5s，与写实化 Wan 单段 121 帧/5s 一一对应）：
-    // 白天：航拍建立 → 环绕下降 → 低空进场 → 立面横移 → 入口前缓推
-    //  golden hour：穿门入厅 → 大堂 reveal → 纵深推进
-    // 黄昏：室内窗景 → 入口细节 → 立面亮灯 → 收尾大拉远
-    // 连贯性纪律：环绕方向始终顺时针；S2 终点=S3 起点，S3 终点=立面滑行起点，
-    // S5 终点=入口外点位=S6 起点；机位高度从航拍逐镜降到 1.55m 人视再拉起。
+    // 十二镜头时间线（60s，每镜 5s，与写实化 Wan 单段 121 帧/5s 一一对应）。
+    // 多层（酒店/贵宾楼）：白天航拍→环绕→低空进场→立面横移→入口前缓推→穿门→大堂→纵深
+    //   →黄昏窗景→入口细节→立面亮灯→收尾拉远（8 室外 + 4 室内）。
+    // 单层装修图（ss）：室内为主——航拍→环绕→降到门口→穿门→客厅→茶室→酒吧→神龛
+    //   →主卧→书房→黄昏北玻璃→室外收尾（4 室外 + 8 室内）。
     if (time < 5) {
       // ---- 镜头 1：航拍建立（高空缓推 + 微环绕，收纳完整体量） ----
       const k = easeInOut(time / 5);
@@ -688,8 +799,8 @@ export function createDirector(scene, model, camera, lights) {
       camera.fov = 34;
       dusk = lerp(0, 0.06, smooth(k));
     } else if (time < 15) {
-      // ---- 镜头 3：低空进场（从环绕末点直线降到立面滑行起点，视线锁定主立面；
-      //      终点刻意压在滑行起点的斜 3/4 视角，为镜头 4 的挂板/玻璃质感特写铺路） ----
+      // ---- 镜头 3：低空进场（从环绕末点直线压到主入口外点位，视线从建筑中心
+      //      逐渐摇到门洞深处——为下一镜穿门铺垫。ss 分支终点即门口） ----
       const k = easeInOut((time - 10) / 5);
       const tgt = new THREE.Vector3(0, isMulti ? buildingH * 0.22 : 0.25, isMulti ? 0 : -0.25);
       const big = span > 30;
@@ -700,26 +811,57 @@ export function createDirector(scene, model, camera, lights) {
         tgt.y + Math.sin(elE) * dE,
         tgt.z + Math.cos(azE) * Math.cos(elE) * dE,
       );
-      const to = facadeGlide ? facadeGlide.start : from.clone().multiplyScalar(0.7).setY(3.0);
+      const to = ss ? entry.outside : (facadeGlide ? facadeGlide.start : from.clone().multiplyScalar(0.7).setY(3.0));
       camera.position.copy(from.lerp(to, k));
-      // 视线前段锁建筑中心、末段摇到主立面：降落过程带「发现入口」的引导感
-      const glideMid = facadeGlide
-        ? facadeGlide.lookA.clone().lerp(facadeGlide.lookB, 0.35)
-        : tgt;
+      // 视线前段锁建筑中心、末段摇到主立面/门洞：降落过程带「发现入口」的引导感
+      const glideMid = ss
+        ? entry.threshold.clone().lerp(entry.dollyLook || entry.lookInside, 0.45)
+        : (facadeGlide ? facadeGlide.lookA.clone().lerp(facadeGlide.lookB, 0.35) : tgt);
       const look = tgt.clone().lerp(glideMid, smooth(Math.min(1, k * 1.25)));
       camera.up.set(0, 1, 0);
       camera.lookAt(look);
-      camera.fov = lerp(30, 36, k);
-      dusk = lerp(0.06, 0.14, smooth(k));
+      camera.fov = ss ? lerp(30, 40, k) : lerp(30, 36, k);
+      dusk = lerp(0.06, 0.18, smooth(k));
     } else if (time < 20) {
-      // ---- 镜头 4：外立面近景滑行（低机位横移，挂板/玻璃反射/入口 canopy） ----
-      const k = easeInOut((time - 15) / 5);
-      camera.position.lerpVectors(facadeGlide.start, facadeGlide.end, k);
-      const look = facadeGlide.lookA.clone().lerp(facadeGlide.lookB, k);
+      if (ss) {
+        // ---- 镜头 4（单层）：人视推进，穿过折叠玻璃门进入客厅 ----
+        const k = easeInOut((time - 15) / 5);
+        const p0 = entry.outside, p1 = entry.threshold, p2 = entry.dolly || entry.inside;
+        const a = p0.clone().lerp(p1, k);
+        const b = p1.clone().lerp(p2, k);
+        camera.position.copy(a.lerp(b, k));
+        const look = (entry.dollyLook || entry.lookInside).clone();
+        look.x -= Math.sin(k * Math.PI) * 0.35;
+        camera.up.set(0, 1, 0);
+        camera.lookAt(look);
+        camera.fov = lerp(40, 43, k);
+        dusk = lerp(0.18, 0.32, smooth(k));
+      } else {
+        // ---- 镜头 4：外立面近景滑行（低机位横移，挂板/玻璃反射/入口 canopy） ----
+        const k = easeInOut((time - 15) / 5);
+        if (facadeGlide) {
+          camera.position.lerpVectors(facadeGlide.start, facadeGlide.end, k);
+          const look = facadeGlide.lookA.clone().lerp(facadeGlide.lookB, k);
+          camera.up.set(0, 1, 0);
+          camera.lookAt(look);
+        } else {
+          // 无门洞/立面识别失败时的兜底：环绕缓慢下降，避免 null 崩帧
+          const tgt = new THREE.Vector3(0, isMulti ? buildingH * 0.22 : 0.25, isMulti ? 0 : -0.25);
+          const dist = span * lerp(1.8, 1.5, k);
+          placeSpherical(tgt, dist, lerp(60, 78, k), lerp(12, 9, k));
+        }
+        camera.fov = lerp(34, 40, k);
+        dusk = lerp(0.14, 0.26, smooth(k));
+      }
+    } else if (time < 25 && ss) {
+      // ---- 镜头 5：客厅 reveal（hall 一侧看沙发/餐桌组团，缓慢横移） ----
+      const k = easeInOut((time - 20) / 5);
+      camera.position.lerpVectors(ss.living.start, ss.living.end, k);
+      const look = ss.living.lookA.clone().lerp(ss.living.lookB, smooth(k));
       camera.up.set(0, 1, 0);
       camera.lookAt(look);
-      camera.fov = lerp(34, 40, k);
-      dusk = lerp(0.14, 0.26, smooth(k));
+      camera.fov = ss.living.fov;
+      dusk = lerp(0.32, 0.40, smooth(k));
     } else if (time < 25) {
       // ---- 镜头 5：入口前缓推（斜向走位：从入口斜前方 8m 沿微弧线滑到正门外点位，
       //      避免中轴正视一堵平墙 5 秒；视线同步扫过门面落到门内深处） ----
@@ -736,64 +878,130 @@ export function createDirector(scene, model, camera, lights) {
       camera.fov = 38;
       dusk = lerp(0.26, 0.42, smooth(k));
     } else if (time < 30) {
-      // ---- 镜头 6：人视推进，穿过主入口进入室内 ----
-      const k = easeInOut((time - 25) / 5);
-      const p0 = entry.outside, p1 = entry.threshold, p2 = entry.dolly || entry.inside;
-      const a = p0.clone().lerp(p1, k);
-      const b = p1.clone().lerp(p2, k);
-      const pos = a.lerp(b, k);
-      camera.position.copy(pos);
-      const look = (entry.dollyLook || entry.lookInside).clone();
-      look.x -= Math.sin(k * Math.PI) * 0.35;
-      camera.up.set(0, 1, 0);
-      camera.lookAt(look);
-      camera.fov = lerp(38, 42, k); // 约 35–40mm 等效
-      dusk = lerp(0.42, 0.55, smooth(k));
+      if (ss) {
+        // ---- 镜头 6：茶室（东南房 daybed/茶几组团） ----
+        const k = easeInOut((time - 25) / 5);
+        camera.position.lerpVectors(ss.tea.start, ss.tea.end, k);
+        const look = ss.tea.lookA.clone().lerp(ss.tea.lookB, smooth(k));
+        camera.up.set(0, 1, 0);
+        camera.lookAt(look);
+        camera.fov = ss.tea.fov;
+        dusk = lerp(0.40, 0.47, smooth(k));
+      } else {
+        // ---- 镜头 6：人视推进，穿过主入口进入室内 ----
+        const k = easeInOut((time - 25) / 5);
+        const p0 = entry.outside, p1 = entry.threshold, p2 = entry.dolly || entry.inside;
+        const a = p0.clone().lerp(p1, k);
+        const b = p1.clone().lerp(p2, k);
+        const pos = a.lerp(b, k);
+        camera.position.copy(pos);
+        const look = (entry.dollyLook || entry.lookInside).clone();
+        look.x -= Math.sin(k * Math.PI) * 0.35;
+        camera.up.set(0, 1, 0);
+        camera.lookAt(look);
+        camera.fov = lerp(38, 42, k); // 约 35–40mm 等效
+        dusk = lerp(0.42, 0.55, smooth(k));
+      }
     } else if (time < 35) {
-      // ---- 镜头 7：大堂 reveal（缓慢横移 + 扫视纵深，室内暖灯渐起） ----
-      const k = easeInOut((time - 30) / 5);
-      camera.position.lerpVectors(lobbyShot.start, lobbyShot.end, k);
-      const look = lobbyShot.lookA.clone().lerp(lobbyShot.lookB, smooth(k));
-      camera.up.set(0, 1, 0);
-      camera.lookAt(look);
-      camera.fov = 40;
-      dusk = lerp(0.55, 0.66, smooth(k));
+      if (ss) {
+        // ---- 镜头 7：酒吧（沿吧台纵深看西） ----
+        const k = easeInOut((time - 30) / 5);
+        camera.position.lerpVectors(ss.bar.start, ss.bar.end, k);
+        const look = ss.bar.lookA.clone().lerp(ss.bar.lookB, smooth(k));
+        camera.up.set(0, 1, 0);
+        camera.lookAt(look);
+        camera.fov = ss.bar.fov;
+        dusk = lerp(0.47, 0.55, smooth(k));
+      } else {
+        // ---- 镜头 7：大堂 reveal（缓慢横移 + 扫视纵深，室内暖灯渐起） ----
+        const k = easeInOut((time - 30) / 5);
+        camera.position.lerpVectors(lobbyShot.start, lobbyShot.end, k);
+        const look = lobbyShot.lookA.clone().lerp(lobbyShot.lookB, smooth(k));
+        camera.up.set(0, 1, 0);
+        camera.lookAt(look);
+        camera.fov = 40;
+        dusk = lerp(0.55, 0.66, smooth(k));
+      }
     } else if (time < 40) {
-      // ---- 镜头 8：纵深推进（沿主轴穿入，画框套画框） ----
-      const k = easeInOut((time - 35) / 5);
-      camera.position.lerpVectors(depthShot.start, depthShot.end, k);
-      const look = depthShot.lookA.clone().lerp(depthShot.lookB, smooth(k));
-      camera.up.set(0, 1, 0);
-      camera.lookAt(look);
-      camera.fov = 40;
-      dusk = lerp(0.66, 0.76, smooth(k));
+      if (ss) {
+        // ---- 镜头 8：神龛 + 水吧（龛位特写纵深） ----
+        const k = easeInOut((time - 35) / 5);
+        camera.position.lerpVectors(ss.shrine.start, ss.shrine.end, k);
+        const look = ss.shrine.lookA.clone().lerp(ss.shrine.lookB, smooth(k));
+        camera.up.set(0, 1, 0);
+        camera.lookAt(look);
+        camera.fov = ss.shrine.fov;
+        dusk = lerp(0.55, 0.63, smooth(k));
+      } else {
+        // ---- 镜头 8：纵深推进（沿主轴穿入，画框套画框） ----
+        const k = easeInOut((time - 35) / 5);
+        camera.position.lerpVectors(depthShot.start, depthShot.end, k);
+        const look = depthShot.lookA.clone().lerp(depthShot.lookB, smooth(k));
+        camera.up.set(0, 1, 0);
+        camera.lookAt(look);
+        camera.fov = 40;
+        dusk = lerp(0.66, 0.76, smooth(k));
+      }
     } else if (time < 45) {
-      // ---- 镜头 9：黄昏室内窗景（蓝调亮灯，光从窗外暖橙涌进来） ----
-      const k = easeInOut((time - 40) / 5);
-      camera.position.copy(shot3Start.clone().lerp(shot3End, k));
-      const look = shot3LookA.clone().lerp(shot3LookB, smooth(k));
-      camera.up.set(0, 1, 0);
-      camera.lookAt(look);
-      camera.fov = 42;
-      dusk = lerp(0.76, 0.9, smooth(k));
+      if (ss) {
+        // ---- 镜头 9：主卧（床组 reveal） ----
+        const k = easeInOut((time - 40) / 5);
+        camera.position.lerpVectors(ss.master.start, ss.master.end, k);
+        const look = ss.master.lookA.clone().lerp(ss.master.lookB, smooth(k));
+        camera.up.set(0, 1, 0);
+        camera.lookAt(look);
+        camera.fov = ss.master.fov;
+        dusk = lerp(0.63, 0.72, smooth(k));
+      } else {
+        // ---- 镜头 9：黄昏室内窗景（蓝调亮灯，光从窗外暖橙涌进来） ----
+        const k = easeInOut((time - 40) / 5);
+        camera.position.copy(shot3Start.clone().lerp(shot3End, k));
+        const look = shot3LookA.clone().lerp(shot3LookB, smooth(k));
+        camera.up.set(0, 1, 0);
+        camera.lookAt(look);
+        camera.fov = 42;
+        dusk = lerp(0.76, 0.9, smooth(k));
+      }
     } else if (time < 50) {
-      // ---- 镜头 10：入口细节近景（材质特写，暖光外溢，蓝调时刻） ----
-      const k = easeInOut((time - 45) / 5);
-      camera.position.lerpVectors(entryDetail.start, entryDetail.end, k);
-      const look = entryDetail.lookA.clone().lerp(entryDetail.lookB, k);
-      camera.up.set(0, 1, 0);
-      camera.lookAt(look);
-      camera.fov = 44;
-      dusk = lerp(0.9, 1.0, smooth(k));
+      if (ss) {
+        // ---- 镜头 10：书房（书桌+沙发） ----
+        const k = easeInOut((time - 45) / 5);
+        camera.position.lerpVectors(ss.study.start, ss.study.end, k);
+        const look = ss.study.lookA.clone().lerp(ss.study.lookB, smooth(k));
+        camera.up.set(0, 1, 0);
+        camera.lookAt(look);
+        camera.fov = ss.study.fov;
+        dusk = lerp(0.72, 0.80, smooth(k));
+      } else {
+        // ---- 镜头 10：入口细节近景（材质特写，暖光外溢，蓝调时刻） ----
+        const k = easeInOut((time - 45) / 5);
+        camera.position.lerpVectors(entryDetail.start, entryDetail.end, k);
+        const look = entryDetail.lookA.clone().lerp(entryDetail.lookB, k);
+        camera.up.set(0, 1, 0);
+        camera.lookAt(look);
+        camera.fov = 44;
+        dusk = lerp(0.9, 1.0, smooth(k));
+      }
     } else if (time < 55) {
-      // ---- 镜头 11：黄昏外立面亮灯 + 缓缓升高拉出（窗内暖光透出） ----
-      const k = easeInOut((time - 50) / 5);
-      camera.position.lerpVectors(duskFacade.start, duskFacade.end, k);
-      const look = duskFacade.lookA.clone().lerp(duskFacade.lookB, k);
-      camera.up.set(0, 1, 0);
-      camera.lookAt(look);
-      camera.fov = 36;
-      dusk = 1.0;
+      if (ss) {
+        // ---- 镜头 11：黄昏主卧北玻璃（室内暗下来，暖灯亮起，视线越过玻璃收庭院暮色） ----
+        const k = easeInOut((time - 50) / 5);
+        camera.position.lerpVectors(ss.dusk.start, ss.dusk.end, k);
+        const look = ss.dusk.lookA.clone().lerp(ss.dusk.lookB, smooth(k));
+        camera.up.set(0, 1, 0);
+        camera.lookAt(look);
+        camera.fov = ss.dusk.fov;
+        dusk = lerp(0.82, 0.95, smooth(k));
+      } else {
+        // ---- 镜头 11：黄昏外立面亮灯 + 缓缓升高拉出（窗内暖光透出） ----
+        const k = easeInOut((time - 50) / 5);
+        camera.position.lerpVectors(duskFacade.start, duskFacade.end, k);
+        const look = duskFacade.lookA.clone().lerp(duskFacade.lookB, k);
+        camera.up.set(0, 1, 0);
+        camera.lookAt(look);
+        camera.fov = 36;
+        dusk = 1.0;
+      }
     } else {
       // ---- 镜头 12：收尾大拉远（沿拉出方向续升退远，全楼剪影 + 场地灯光） ----
       const k = easeInOut((time - 55) / 5);
@@ -809,8 +1017,9 @@ export function createDirector(scene, model, camera, lights) {
     if (options.freezeDusk === 0) dusk = 0;
     state.lastDusk = dusk;
 
-    // 轴测/外立面/黄昏外拉镜头隐藏吊顶，人视室内镜头（穿门/大堂/纵深/窗景）显示吊顶
-    if (model.ceiling) model.ceiling.visible = time >= 24.4 && time < 44.4;
+    // 轴测/外立面/黄昏外拉镜头隐藏吊顶，人视室内镜头（穿门后至黄昏室内镜结束）显示吊顶。
+    // 单层装修图：16.5s 穿门后显示，55.0s 室外收尾前隐藏；多层沿用 24.4–44.4 窗口。
+    if (model.ceiling) model.ceiling.visible = ss ? (time >= 16.5 && time < 55.0) : (time >= 24.4 && time < 44.4);
 
     // ---- 灯光与氛围随时间线联动（西南午后侧光勾勒体量，随后沉入西南低空黄昏） ----
     const sunAz = THREE.MathUtils.degToRad(lerp(-38, -46, dusk));
@@ -865,5 +1074,5 @@ export function createDirector(scene, model, camera, lights) {
     camera.updateProjectionMatrix();
   }
 
-  return { update, duration: FILM_DURATION, entry, dining, shot3Start, shot3End, shot3LookA, shot3LookB, lobbyShot, depthShot, entryDetail, facadeGlide, duskFacade, finale, state };
+  return { update, duration: FILM_DURATION, entry, dining, shot3Start, shot3End, shot3LookA, shot3LookB, lobbyShot, depthShot, entryDetail, facadeGlide, duskFacade, finale, state, ss, ssFail: ssFail || null, _clearSpot: clearSpot };
 }

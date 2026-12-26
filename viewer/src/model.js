@@ -87,6 +87,31 @@ function extrude(loops, height, mats, y0 = 0) {
   if (!shapes.length) return null;
   const geo = new THREE.ExtrudeGeometry(shapes, { depth: height, bevelEnabled: false, curveSegments: 6 });
   geo.rotateX(-Math.PI / 2);
+  // 部分 CAD 外环在 Shape 坐标系为顺时针，rotateX(-90°) 后顶/底盖法线朝 -Y（被背面剔除）：
+  // 俯视看不见屋面/楼板盖（farmer 住宅黄昏拉远曾因此「见内不见顶」）。
+  // 只翻转 |ny| 占主导的盖面三角形（侧壁不动），再重算法线。
+  const pos = geo.getAttribute('position');
+  const triNormalY = i => {
+    const ax = pos.getX(i), ay = pos.getY(i), az = pos.getZ(i);
+    const ux = pos.getX(i + 1) - ax, uy = pos.getY(i + 1) - ay, uz = pos.getZ(i + 1) - az;
+    const vx = pos.getX(i + 2) - ax, vy = pos.getY(i + 2) - ay, vz = pos.getZ(i + 2) - az;
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const len = Math.hypot(nx, ny, nz) || 1;
+    return [ny / len, Math.abs(nx) / len, Math.abs(nz) / len];
+  };
+  for (let i = 0; i + 2 < pos.count; i += 3) {
+    const [nyDom, nxAbs, nzAbs] = triNormalY(i);
+    if (nyDom < -0.95 && nyDom < -nxAbs && nyDom < -nzAbs) {
+      for (const j of [i + 1, i + 2]) {
+        const x1 = pos.getX(j), y1 = pos.getY(j), z1 = pos.getZ(j);
+        const k = j === i + 1 ? i + 2 : i + 1;
+        pos.setXYZ(j, pos.getX(k), pos.getY(k), pos.getZ(k));
+        pos.setXYZ(k, x1, y1, z1);
+      }
+    }
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
   const mesh = new THREE.Mesh(geo, mats);
   mesh.position.y = y0;
   mesh.castShadow = true;
