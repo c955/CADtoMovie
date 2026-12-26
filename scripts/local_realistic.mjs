@@ -246,9 +246,10 @@ async function doFrames(ids) {
     const dn = await uploadImage(depth);
     const wf = await fluxWorkflow({
       renderName: rn, depthName: dn, heroName, seed: SEED + id, denoise: DENOISE, strength: STRENGTH,
-      // 顺序有讲究：Scene 描述紧随 STYLE（T5 长文本尾部会被截断，场景语义必须前置，
-      // 否则「本帧是哪个房间」输给外观先验，室内帧会被画成外观别墅——farmer_house 实测）
-      prompt: `${STYLE} Scene: ${s.desc}.${PROJECT_STYLE}${FACTS}`,
+      // 顺序有讲究：Scene 描述 + 建筑事实锚定都必须紧随 STYLE（T5 长文本尾部会被截断）。
+      // Scene 前置否则「本帧是哪个房间」输给外观先验（室内帧画成外观别墅）；FACTS 前置
+      // 否则「单层/平屋顶」在尾部被截掉，外观帧脑补成两层坡顶 Manor（farmer_house shot2 实测）
+      prompt: `${STYLE} Scene: ${s.desc}.${FACTS}${PROJECT_STYLE}`,
       prefix: `c2m/${s.name}`,
     });
     const outputs = await runWorkflow(wf, `flux-${s.name}`);

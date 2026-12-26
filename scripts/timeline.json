@@ -1,102 +1,102 @@
 {
-  "duration": 60,
-  "fps": 24,
-  "shots": [
-    {
-      "id": 1,
-      "name": "shot1",
-      "t": 2.5,
-      "still": "01_aerial_estab.png",
-      "desc": "aerial establishing view of a luxurious single-story U-shaped courtyard farmhouse villa, flat roof with parapet, U opening facing north to a private courtyard, beige stone and white plaster exterior walls, large glass folding doors on the south facade, manicured lawn with a few leafy trees, bright morning daylight, clear sky",
-      "motion": "slow cinematic aerial orbit with a gentle push-in"
-    },
-    {
-      "id": 2,
-      "name": "shot2",
-      "t": 7.5,
-      "still": "02_orbit_descend.png",
-      "desc": "high aerial orbit descending toward the south facade of a single-story U-shaped luxury courtyard villa, flat roof and beige walls coming into view, the north courtyard opening visible, lawn and leafy trees below, morning daylight",
-      "motion": "continuous orbiting descent, camera lowering and approaching the villa"
-    },
-    {
-      "id": 3,
-      "name": "shot3",
-      "t": 12.5,
-      "still": "03_low_approach.png",
-      "desc": "street level view toward the south entrance of a luxurious single-story courtyard villa across a green lawn, a wide three-meter folding glass door as the main entrance between beige stone walls, clear afternoon sky, architectural photography",
-      "motion": "smooth forward glide descending to eye level, locking onto the glass entrance"
-    },
-    {
-      "id": 4,
-      "name": "shot4",
-      "t": 17.5,
-      "still": "04_entry_dolly.png",
-      "desc": "camera pushing through the wide folding glass entrance door into a spacious furnished living room of a luxury village villa, sofas and a dining table with pendant lamps ahead, sheer curtains at the glass, warm golden afternoon light",
-      "motion": "slow forward dolly through the folding glass door into the living room"
-    },
-    {
-      "id": 5,
-      "name": "shot5",
-      "t": 22.5,
-      "still": "05_living_reveal.png",
-      "desc": "luxurious country villa living room interior, plush sofas around a wooden coffee table, dining table with flower vase and fruit bowl, warm wood floor with beige polished tile border, fabric wallpaper walls, pendant lamps glowing, late afternoon light",
-      "motion": "gentle lateral reveal across the living room"
-    },
-    {
-      "id": 6,
-      "name": "shot6",
-      "t": 27.5,
-      "still": "06_tea_room.png",
-      "desc": "multi-purpose reception room in a luxury village villa, traditional Chinese daybed with cushions by the window, tea table and chairs, warm wood flooring, fabric wallpaper, soft warm interior light",
-      "motion": "slow lateral drift revealing the daybed and tea corner"
-    },
-    {
-      "id": 7,
-      "name": "shot7",
-      "t": 32.5,
-      "still": "07_bar_counter.png",
-      "desc": "home bar in a luxury country villa, long wooden counter with a raised back counter shelf, warm fabric wallpaper wall with wood trim behind, soft warm evening light, cozy atmosphere",
-      "motion": "slow dolly along the bar counter emphasizing its depth"
-    },
-    {
-      "id": 8,
-      "name": "shot8",
-      "t": 37.5,
-      "still": "08_shrine_niche.png",
-      "desc": "traditional Chinese home shrine alcove with soft warm spotlight inside a luxury villa, ornate niche with wood carving details, a water bar counter with stools behind, elegant fabric wall panels, dusk light",
-      "motion": "slow push-in toward the shrine alcove with the bar behind"
-    },
-    {
-      "id": 9,
-      "name": "shot9",
-      "t": 42.5,
-      "still": "09_master_bedroom.png",
-      "desc": "master suite lounge of a luxury village villa at evening, upholstered bench seats around a large central ottoman table with a flower vase and fruit bowl, two pendant lamps glowing, floor-to-ceiling glass wall showing deep blue dusk sky, warm doorway light from an adjacent room, serene atmosphere",
-      "motion": "gentle lateral reveal across the master bedroom"
-    },
-    {
-      "id": 10,
-      "name": "shot10",
-      "t": 47.5,
-      "still": "10_study.png",
-      "desc": "quiet study corner in a luxury country villa, two writing desks with chairs, a slim console table and a floor lamp against fabric wallpaper panels, corridor leading deeper into the villa, warm interior light at blue hour",
-      "motion": "slow push-in toward the desk by the window"
-    },
-    {
-      "id": 11,
-      "name": "shot11",
-      "t": 52.5,
-      "still": "11_dusk_glass.png",
-      "desc": "view from inside a dim luxury bedroom at dusk looking north through a full-height glass wall toward the private courtyard, deep blue twilight sky with warm orange horizon, interior lamps glowing softly behind, serene atmosphere",
-      "motion": "very slow drift toward the glass wall as dusk deepens"
-    },
-    {
-      "id": 12,
-      "name": "shot12",
-      "t": 57.5,
-      "still": "12_finale_pullback.png",
-      "desc": "wide view of the whole single-story U-shaped luxury courtyard villa against the dusk sky, warm interior lights glowing through the glass entrance, flat roof silhouette with parapet, courtyard in shadow, surrounding lawn and trees turning dark, serene evening finale",
-      "motion": "slow continuous pull-back and rise revealing the entire villa"
-    }
-  ]
+ "duration": 60,
+ "fps": 24,
+ "shots": [
+  {
+   "id": 1,
+   "name": "shot1",
+   "t": 2.5,
+   "still": "01_aerial_estab.png",
+   "desc": "aerial establishing view of a luxurious single-story U-shaped courtyard farmhouse villa, flat roof with parapet, U opening facing north to a private courtyard, beige stone and white plaster exterior walls, large glass folding doors on the south facade, manicured lawn with a few leafy trees, bright morning daylight, clear sky",
+   "motion": "slow cinematic aerial orbit with a gentle push-in"
+  },
+  {
+   "id": 2,
+   "name": "shot2",
+   "t": 9.6,
+   "still": "02_orbit_descend.png",
+   "desc": "low oblique aerial drone photograph of the south facade of a single-story U-shaped luxury courtyard villa, one floor only, flat roof with parapet and broad eaves, beige stone facade with large dark-framed windows, green lawn and a few leafy trees around the building, morning daylight",
+   "motion": "continuous orbiting descent, camera lowering and approaching the villa"
+  },
+  {
+   "id": 3,
+   "name": "shot3",
+   "t": 12.5,
+   "still": "03_low_approach.png",
+   "desc": "street level view toward the south entrance of a luxurious single-story courtyard villa across a green lawn, a wide three-meter folding glass door as the main entrance between beige stone walls, clear afternoon sky, architectural photography",
+   "motion": "smooth forward glide descending to eye level, locking onto the glass entrance"
+  },
+  {
+   "id": 4,
+   "name": "shot4",
+   "t": 17.5,
+   "still": "04_entry_dolly.png",
+   "desc": "camera pushing through the wide folding glass entrance door into a spacious furnished living room of a luxury village villa, sofas and a dining table with pendant lamps ahead, sheer curtains at the glass, warm golden afternoon light",
+   "motion": "slow forward dolly through the folding glass door into the living room"
+  },
+  {
+   "id": 5,
+   "name": "shot5",
+   "t": 22.5,
+   "still": "05_living_reveal.png",
+   "desc": "luxurious country villa living room interior, plush sofas around a wooden coffee table, dining table with flower vase and fruit bowl, warm wood floor with beige polished tile border, fabric wallpaper walls, pendant lamps glowing, late afternoon light",
+   "motion": "gentle lateral reveal across the living room"
+  },
+  {
+   "id": 6,
+   "name": "shot6",
+   "t": 27.5,
+   "still": "06_tea_room.png",
+   "desc": "multi-purpose reception room in a luxury village villa, traditional Chinese daybed with cushions by the window, tea table and chairs, warm wood flooring, fabric wallpaper, soft warm interior light",
+   "motion": "slow lateral drift revealing the daybed and tea corner"
+  },
+  {
+   "id": 7,
+   "name": "shot7",
+   "t": 32.5,
+   "still": "07_bar_counter.png",
+   "desc": "home bar in a luxury country villa, long wooden counter with a raised back counter shelf, warm fabric wallpaper wall with wood trim behind, soft warm evening light, cozy atmosphere",
+   "motion": "slow dolly along the bar counter emphasizing its depth"
+  },
+  {
+   "id": 8,
+   "name": "shot8",
+   "t": 37.5,
+   "still": "08_shrine_niche.png",
+   "desc": "traditional Chinese home shrine alcove with soft warm spotlight inside a luxury villa, ornate niche with wood carving details, a water bar counter with stools behind, elegant fabric wall panels, dusk light",
+   "motion": "slow push-in toward the shrine alcove with the bar behind"
+  },
+  {
+   "id": 9,
+   "name": "shot9",
+   "t": 42.5,
+   "still": "09_master_bedroom.png",
+   "desc": "master suite lounge of a luxury village villa at evening, upholstered bench seats around a large central ottoman table with a flower vase and fruit bowl, two pendant lamps glowing, floor-to-ceiling glass wall showing deep blue dusk sky, warm doorway light from an adjacent room, serene atmosphere",
+   "motion": "gentle lateral reveal across the master bedroom"
+  },
+  {
+   "id": 10,
+   "name": "shot10",
+   "t": 47.5,
+   "still": "10_study.png",
+   "desc": "quiet study corner in a luxury country villa, two writing desks with chairs, a slim console table and a floor lamp against fabric wallpaper panels, corridor leading deeper into the villa, warm interior light at blue hour",
+   "motion": "slow push-in toward the desk by the window"
+  },
+  {
+   "id": 11,
+   "name": "shot11",
+   "t": 52.5,
+   "still": "11_dusk_glass.png",
+   "desc": "view from inside a dim luxury bedroom at dusk looking north through a full-height glass wall toward the private courtyard, deep blue twilight sky with warm orange horizon, interior lamps glowing softly behind, serene atmosphere",
+   "motion": "very slow drift toward the glass wall as dusk deepens"
+  },
+  {
+   "id": 12,
+   "name": "shot12",
+   "t": 57.5,
+   "still": "12_finale_pullback.png",
+   "desc": "wide view of the whole single-story U-shaped luxury courtyard villa against the dusk sky, warm interior lights glowing through the glass entrance, flat roof silhouette with parapet, courtyard in shadow, surrounding lawn and trees turning dark, serene evening finale",
+   "motion": "slow continuous pull-back and rise revealing the entire villa"
+  }
+ ]
 }
