@@ -552,6 +552,30 @@ window.__c2m = {
     depthMat.dispose();
     const zBuf = new Float32Array(w * h);
     for (let p = 0, i = 0; p < w * h; p++, i += 4) zBuf[p] = buf[i] / 255;
+    // 远景压缩：>35m 的深度按 0.15 斜率压缩（不压平——压平会把航拍主体也抹掉，shot2 实测）。
+    // 草坪深度梯度会被 Flux 读成梯田/阶梯看台（farmer_house shot2 实测）；压缩后梯度近乎
+    // 不可见且保持单调，p98 也不再被远景抬升，主体对比更好。必须在 p98/门洞填补之前做。
+    {
+      const d0 = Math.min(Math.max((35 - near) / (far - near), 0), 1);
+      const k = 0.15;
+      for (let p = 0; p < w * h; p++) {
+        const v = zBuf[p];
+        if (v > d0) zBuf[p] = d0 + (v - d0) * k;
+      }
+    }
+    // 3×3 中值滤波：抹掉大平面上的细缝（手工楼板拼接缝在深度上是 2-5px 沟槽，
+    // Flux + 别墅先验会脑补成屋顶泳池，farmer_house shot2 实测）。真实边缘只柔化 1px。
+    {
+      const src = Float32Array.from(zBuf);
+      for (let y = 1; y < h - 1; y++) {
+        for (let x = 1; x < w - 1; x++) {
+          const p = y * w + x;
+          const m = [src[p - w - 1], src[p - w], src[p - w + 1], src[p - 1], src[p], src[p + 1], src[p + w - 1], src[p + w], src[p + w + 1]];
+          m.sort((a, b) => a - b);
+          zBuf[p] = m[4];
+        }
+      }
+    }
     // 先算内容自适应上界 hi（见下），门洞/开口黑洞填补：深度 ≈ hi（=内容极远）且不与
     // 图像边界相连的连通域 = 洞口虚空（背后是未建模空间），用边界环均值深度填充——
     // 否则 Flux 把黑洞读成极远，脑补室外台阶/诡异亮窗（farmer_house 实测）。
